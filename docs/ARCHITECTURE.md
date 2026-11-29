@@ -234,7 +234,7 @@ flowchart LR
 flowchart TB
   User["Internal browser"]
 
-  subgraph Host["Ubuntu production host"]
+  subgraph Host["Debian 13 production host"]
     Admin["frontend_admin<br/>Nginx :8080"]
     Api["backend_api<br/>Spring Boot :8080"]
     ExecutorApi["executor_api<br/>FastAPI :8000"]
@@ -242,8 +242,10 @@ flowchart TB
     Beat["executor_beat"]
     Postgres[("postgres")]
     Rabbit[("rabbitmq")]
-    Chrome["Google Chrome<br/>systemd user service :9222"]
-    Relay["socat relay<br/>systemd user service :9223"]
+    Chrome["Google Chrome<br/>systemd service 127.0.0.1:9222"]
+    Xvfb["Xvfb display :99"]
+    VNC["x11vnc<br/>localhost:5901"]
+    Relay["socat relay<br/>systemd service 172.17.0.1:9223"]
   end
 
   User -->|"SAVIS_HTTP_BIND:SAVIS_HTTP_PORT<br/>default 127.0.0.1:8088"| Admin
@@ -258,6 +260,8 @@ flowchart TB
   Beat --> Rabbit
   Worker -->|host.docker.internal:9223| Relay
   Relay --> Chrome
+  Chrome --> Xvfb
+  VNC --> Xvfb
 ```
 
 Only the Admin port is published by `docker-compose.prod.yml`. API, Executor,
@@ -270,8 +274,9 @@ The Admin Nginx container is the production entry point:
 - `/executor-api/*` proxies to `executor_api:8000/api/*`;
 - `/health` provides a container health endpoint.
 
-Chrome and its relay are user-level `systemd` services owned by the graphical
-desktop user. They deliberately outlive Docker deployments.
+Chrome runs as `savis` on Xvfb display `:99`. The systemd services for Xvfb,
+Chrome, the CDP relay, and loopback VNC outlive Docker deployments. See the
+[browser runbook](../infra/browser/README.md).
 
 ## API Components
 
@@ -1502,7 +1507,7 @@ flowchart LR
   CI["Reusable CI<br/>Java, Python, Admin, deployment"]
   Images["GHCR images<br/>immutable digests"]
   Package["Release package<br/>Compose, migrations<br/>release.env, deploy script"]
-  Host["Ubuntu production host"]
+  Host["Debian 13 production host"]
 
   Commit --> RP
   RP -->|merge| Tag
@@ -1519,17 +1524,17 @@ The release workflow:
 3. builds API, Admin, and Executor images;
 4. publishes version and source-SHA tags to GHCR;
 5. records immutable image digests, SBOMs, and BuildKit provenance;
-6. packages `docker-compose.prod.yml`, the deployment script, Supabase migrations,
-   and `release.env`;
+6. packages `docker-compose.prod.yml`, `deploy/`, `infra/`, Supabase configuration
+   and migrations, and `release.env`;
 7. attaches the archive and SHA-256 checksum to the GitHub Release.
 
 The production deployment script:
 
 1. validates the environment, release metadata, image digest format, and disk
    space;
-2. verifies Chrome and the relay;
-3. validates release-specific migration review and backs up existing PostgreSQL;
-4. checks separate Supabase backup evidence and pulls immutable images;
+2. checks Xvfb, Chrome, the relay, and the CDP endpoint with warning-only diagnostics;
+3. backs up existing PostgreSQL and reports potentially destructive SQL as warnings;
+4. pulls immutable images;
 5. starts PostgreSQL/RabbitMQ and explicitly waits for health;
 6. applies Supabase migrations when enabled;
 7. runs one-shot Flyway (`backend_migrate`) and Alembic (`executor_migrate`);
@@ -1539,16 +1544,14 @@ The production deployment script:
 
 Flyway runs in the same immutable API image through a dedicated `migrate`
 entrypoint without a Spring context. Normal API startup disables Flyway and
-Hibernate only validates. A release-specific review attests old/new compatibility
-and separate Supabase backup evidence before any migration. See the
-[migration and recovery procedure](../deploy/MIGRATIONS.md); application rollback
-never implies database restoration.
+Hibernate only validates. Application rollback and database restoration have
+separate procedures. See the [migration and recovery guide](../deploy/MIGRATIONS.md).
 
 ### Backup and Recovery
 
 Production PostgreSQL backups use a compressed custom-format dump, `rclone`
-upload and remote-file verification. The supplied systemd timer installs this
-outside application containers. Default retention is 7 local and 90 remote days.
+upload and remote-file verification. The host timer in `infra/backup/` runs the
+backup script from the active release. Default retention is 7 local and 90 remote days.
 Backups cover the shared API/Executor database, not remote Supabase or the host
 Chrome profile. Backup and restoration procedures live in the
 [operations guide](../deploy/PRODUCTION_COMMANDS.md).
@@ -1611,8 +1614,6 @@ and statements against source rather than starting the runtime stack.
 - The dashboard is static and is not an operational read model.
 - RabbitMQ integration messages do not yet have a dead-letter queue.
 - One shared browser profile limits scraping throughput.
-- Chrome requires an active graphical Ubuntu session with `DISPLAY=:0` unless
-  the installed user service is customized.
 - Production deployment is automated by the packaged script, but the
   repository does not currently contain a dedicated deployment workflow.
 - Bulk catalog publication does not currently remove projections for products

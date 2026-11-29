@@ -71,7 +71,7 @@ wait_healthy() {
   fail "${service} did not become healthy within ${health_timeout}s (container may be absent)"
 }
 
-for command in docker curl python3 systemctl df awk flock; do
+for command in docker curl python3 systemctl timeout df awk flock; do
   command -v "${command}" >/dev/null 2>&1 || fail "Missing required command: ${command}"
 done
 [[ -r "${env_file}" ]] || fail "Production environment is not readable"
@@ -102,13 +102,13 @@ for variable in SAVIS_API_IMAGE SAVIS_ADMIN_IMAGE SAVIS_EXECUTOR_IMAGE; do
 done
 available_kb="$(df -Pk "${deploy_root}" | awk 'NR == 2 {print $4}')"
 (( available_kb >= 5 * 1024 * 1024 )) || fail "At least 5 GiB of free disk space is required"
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-for service in savis-chrome-cdp.service savis-chrome-cdp-proxy.service; do
-  if ! logged systemctl --user is-active "${service}"; then
+for service in savis-xvfb.service savis-chrome.service savis-cdp-proxy.service; do
+  if ! logged timeout 5s systemctl is-active "${service}"; then
     echo "WARNING: ${service} is inactive or unavailable; deployment continues. Scraping requires Chrome CDP." >&2
   fi
 done
-if ! logged curl --fail --silent --show-error --connect-timeout 5 --max-time 10 http://127.0.0.1:9223/json/version; then
+if ! curl --noproxy '*' --fail --silent --connect-timeout 5 --max-time 10 \
+  --header 'Host: localhost:9223' http://172.17.0.1:9223/json/version >/dev/null; then
   echo "WARNING: Chrome CDP is unreachable; deployment continues. Scraping requires Chrome CDP." >&2
 fi
 

@@ -544,93 +544,22 @@ verifies that the heartbeat keeps advancing while a long prefork task runs.
 
 ## Production Chrome Provisioning
 
-Chrome is host infrastructure, not a process owned by Celery or by the
-executor container. Provision it once before the first SAVIS deployment.
-
-On an Ubuntu desktop server:
-
-1. Install Google Chrome stable and `socat`.
-2. Run the self-hosted GitHub Actions runner as the graphical desktop user.
-3. Check out the SAVIS repository.
-4. From a terminal in that user's graphical desktop session, install the
-   included user services from the repository root, without `sudo`:
-
-```bash
-./deploy/scripts/install-chrome-cdp-ubuntu.sh
-```
-
-`savis-chrome-cdp.service` keeps the visible Chrome process and its dedicated
-profile alive. `savis-chrome-cdp-proxy.service` relays host port `9223` to
-Chrome's loopback-only CDP port.
-
-The installation script copies the tracked templates from
-`deploy/systemd/` to `~/.config/systemd/user/`. They therefore remain installed
-when GitHub Actions cleans or replaces its checkout. The script only needs to
-be rerun when the unit templates change.
-
-Configure the production Compose environment with:
+On Debian 13, systemd runs Xvfb on display `:99` and Chrome as `savis` with a
+persistent profile and loopback CDP on port `9222`. A socat relay on
+`172.17.0.1:9223` serves the worker through Docker's host-gateway mapping:
 
 ```env
 BROWSER_CDP_URL=http://host.docker.internal:9223
 ```
 
-The services start with the graphical user session and assume `DISPLAY=:0`.
-Adjust the copied unit if the Ubuntu desktop uses another display. The
-executor worker and these services must run under a setup where the runner can
-access the same user service manager.
+Application deployments leave the host browser running and warn if CDP is
+unavailable. The [browser runbook](../infra/browser/README.md) covers provisioning,
+validation from the running worker, maintenance, and troubleshooting.
 
-Verify the complete path before deploying the executor:
-
-```bash
-systemctl --user is-active savis-chrome-cdp.service
-systemctl --user is-active savis-chrome-cdp-proxy.service
-curl --fail http://127.0.0.1:9222/json/version
-curl --fail http://127.0.0.1:9223/json/version
-```
-
-Do not expose ports `9222` or `9223` to the public network. Restrict `9223`
-with the host firewall to Docker traffic.
-
-Normal SAVIS deployments should not reinstall or restart Chrome. The packaged
-deployment script verifies both user services before pulling immutable images,
-running migrations, and starting the containers.
-
-See the root [production deployment guide](../README.md#production-deployment)
-for the complete server and GitHub Actions procedure.
-
-## Browser Troubleshooting
-
-Check the host services first:
-
-```bash
-export XDG_RUNTIME_DIR="/run/user/$(id -u)"
-systemctl --user status savis-chrome-cdp.service
-systemctl --user status savis-chrome-cdp-proxy.service
-curl --fail http://127.0.0.1:9222/json/version
-curl --fail http://127.0.0.1:9223/json/version
-```
-
-Then verify the endpoint from the worker container:
-
-```bash
-docker compose \
-  --env-file /etc/savis/savis.env \
-  exec executor_worker \
-  python -c 'import httpx; print(httpx.get("http://host.docker.internal:9223/json/version", headers={"Host": "localhost:9223"}).json()["Browser"])'
-```
-
-Interpret common failures as follows:
-
-- `Cannot connect to external Chrome`: Chrome, the relay, the firewall, or
-  `BROWSER_CDP_URL` is unavailable;
-- HTTP `403` or `429`: Maxi explicitly refused the current browser/network
-  session;
-- expected selector timeout: Chrome loaded a challenge or unexpected page.
-
-Restarting SAVIS containers does not reset Chrome. To reset its session, stop
-the Chrome service, remove
-`~/.local/share/savis/maxi-cdp-profile`, and start the service again. This
-deletes all cookies and local storage and may not remove a network-level block.
+- `Cannot connect to external Chrome` indicates a problem with Chrome, the
+  relay, the firewall, or the worker endpoint configuration.
+- HTTP `403` or `429` indicates a refusal from Maxi.
+- An expected selector timeout can indicate a challenge or unexpected page.
 
 ## Tests and Quality
 

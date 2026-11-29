@@ -25,6 +25,7 @@ if name == 'df':
     print('Filesystem 1024-blocks Used Available Capacity Mounted on\nfake 99999999 0 99999999 0% /')
     sys.exit(0)
 if name in ('curl', 'systemctl'):
+    with log.open('a') as f: f.write(name + ' ' + ' '.join(args) + '\n')
     sys.exit(3 if os.environ.get('FAIL') == name else 0)
 if name == 'npx':
     assert args[:5] == ['--yes', 'supabase@3.0.0', 'db', 'push', '--remote=' + os.environ['SUPABASE_DB_URL']]
@@ -144,6 +145,14 @@ class DeploymentTest(unittest.TestCase):
         self.assertEqual((self.deploy / 'current').resolve(), self.release)
         self.assertEqual((self.deploy / 'current-version').read_text(), 'v2.0.0\n')
         self.assertTrue(list((self.deploy / 'backups').glob('*.dump')))
+        service_checks = [line for line in calls.splitlines() if line.startswith('systemctl ')]
+        self.assertEqual(service_checks, [
+            'systemctl is-active savis-xvfb.service',
+            'systemctl is-active savis-chrome.service',
+            'systemctl is-active savis-cdp-proxy.service',
+        ])
+        self.assertIn("curl --noproxy * --fail --silent --connect-timeout 5 --max-time 10 "
+                      "--header Host: localhost:9223 http://172.17.0.1:9223/json/version", calls)
 
     def test_supabase_disabled(self):
         result, calls = self.run_deploy(SUPABASE_ENABLED='false', SUPABASE_DB_URL='')

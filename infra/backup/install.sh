@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [[ "$(uname -s)" != "Linux" ]]; then
-  echo "This script is intended for Ubuntu Linux." >&2
+  echo "This script is intended for Linux with systemd." >&2
   exit 1
 fi
 
@@ -44,8 +44,7 @@ if ! runuser -u "${service_user}" -- rclone version >/dev/null 2>&1; then
 fi
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_dir="$(cd "${script_dir}/../.." && pwd)"
-unit_source_dir="${repo_dir}/deploy/systemd"
+unit_source_dir="${script_dir}/systemd"
 unit_target_dir="/etc/systemd/system"
 
 install -m 0644 \

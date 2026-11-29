@@ -1,0 +1,13 @@
+[Unit]
+Description=SAVIS virtual X11 display
+
+[Service]
+User=savis
+ExecStart=/usr/bin/Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp
+# Ordered dependents must wait until X11 is ready to accept clients.
+ExecStartPost=/usr/bin/bash -c 'until /usr/bin/xdpyinfo -display :99 >/dev/null 2>&1; do /usr/bin/sleep 1; done'
+TimeoutStartSec=15
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

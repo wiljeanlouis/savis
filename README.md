@@ -264,7 +264,7 @@ savis/
 |-- supabase/                 # Public projection migrations
 |-- docs/                     # System architecture
 |-- deploy/scripts/           # Production deployment automation
-|-- deploy/systemd/           # Production systemd unit templates
+|-- infra/                    # Host browser and PostgreSQL backup provisioning
 |-- scripts/                  # Local development helpers
 |-- test/smoke/               # Container smoke tests and Compose fixtures
 |-- docker-compose.yml        # Local development stack
@@ -452,32 +452,20 @@ The release workflow can also republish an existing tag through
 
 ## Production Deployment
 
-The supported target is an Ubuntu host with:
+The production target is a Debian 13 host with:
 
 - Docker Engine and Docker Compose;
-- Google Chrome stable, `socat`, and a graphical session;
+- Google Chrome stable, Xvfb, socat, and x11vnc;
 - access to the private GHCR images;
 - Bash, Python 3, `flock` (util-linux), and Node.js 24/npm when Supabase is enabled;
 - a production environment file outside Git.
 
 ### Install Chrome CDP Services
 
-From a graphical desktop terminal, as the deployment user:
-
-```bash
-./deploy/scripts/install-chrome-cdp-ubuntu.sh
-```
-
-Verify both user services and endpoints:
-
-```bash
-systemctl --user is-active savis-chrome-cdp.service
-systemctl --user is-active savis-chrome-cdp-proxy.service
-curl --fail http://127.0.0.1:9222/json/version
-curl --fail http://127.0.0.1:9223/json/version
-```
-
-Port `9223` must be reachable by Docker but blocked from the public network.
+Follow the [Debian 13 browser runbook](infra/browser/README.md) to compare
+the candidate units with the production configuration, install them, and
+validate the host and worker connections. Browser provisioning runs
+separately from application deployment.
 
 ### Production Environment
 
@@ -503,7 +491,7 @@ RCLONE_BACKUP_REMOTE=savis-gdrive:backups/postgres
 
 ### Production PostgreSQL Backups
 
-Install and configure `rclone` for the deployment user on the Ubuntu host, then
+Install and configure `rclone` for the deployment user on the Debian host, then
 run the backup script from the current release:
 
 ```bash
@@ -524,8 +512,10 @@ SAVIS_POSTGRES_BACKUP_MIN_FREE_KB=1048576
 Install the provided systemd unit and timer:
 
 ```bash
-sudo ./deploy/scripts/install-postgres-backup-systemd.sh
+sudo ./infra/backup/install.sh
 ```
+
+The installed timer runs the backup script from the active release.
 
 Check the timer and backup logs:
 
