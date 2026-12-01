@@ -32,7 +32,7 @@ projection.
     - [Executor](#executor)
   - [Configuration](#configuration)
     - [Shared Compose Variables](#shared-compose-variables)
-    - [Supabase Publication](#supabase-publication)
+    - [Supabase Integration](#supabase-integration)
     - [Standalone Admin](#standalone-admin)
     - [Standalone Executor](#standalone-executor)
   - [Tests and Quality](#tests-and-quality)
@@ -45,6 +45,7 @@ projection.
     - [Deploy a Release Package](#deploy-a-release-package)
   - [Useful Commands](#useful-commands)
   - [Further Documentation](#further-documentation)
+  - [Demandes de soumission Sales](#demandes-de-soumission-sales)
 
 ## Overview
 
@@ -56,11 +57,12 @@ projection:
 | **SAVIS Admin**    | React 19, TypeScript 6, Vite 8 | Internal management interface            | [README](savis-admin/README.md)    |
 | **SAVIS API**      | Java 25, Spring Boot 4.1       | Business rules and system of record      | [README](savis-api/README.md)      |
 | **SAVIS Executor** | Python 3.14, FastAPI, Celery   | Provider acquisition and background work | [README](savis-executor/README.md) |
-| **Supabase**       | PostgreSQL, RLS                | Public catalog and commerce projection   | [Migrations](supabase/migrations)  |
+| **Supabase**       | PostgreSQL, RLS                | Public catalog projection and order inbox | [Documentation](supabase/README.md) |
 
 Main capabilities:
 
 - technical BOMs, components, activities, yields, and cost calculation;
+- a material Resource reference catalog linked to BOM components by stable UUID;
 - global activity-rate management;
 - provider offer acquisition, review, selection, invalidation, and refresh;
 - asynchronous tasks with retries, request pacing, and provider circuit
@@ -69,6 +71,14 @@ Main capabilities:
   ingredients;
 - product cost, margin, worst-case, and recommended-price analysis;
 - explicit catalog publication to Supabase;
+- administrative order entry with catalog-backed configuration and pricing;
+- manual, idempotent import of Supabase web orders into normalized local
+  order aggregates;
+- manual reception and qualification of public quote requests, with multiple
+  independent Catalog-priced quotations per request;
+- a commercial workspace that groups requests, quotations, orders, and invoices
+  into dossiers without changing ownership of their business rules (see the
+  [workspace runtime flow](docs/ARCHITECTURE.md#commercial-workspace-read-flow));
 - immutable Docker releases with SBOM and provenance metadata.
 
 Supabase is not the SAVIS business backend. PostgreSQL schemas owned by the API
@@ -84,7 +94,9 @@ The French-language administration UI provides:
 - offer review and acquisition-task monitoring;
 - activity-rate configuration;
 - catalog product editing and pricing analysis;
-- catalog publication.
+- catalog publication;
+- administrative order entry, web-order retrieval, detail display, and
+  lifecycle management.
 
 In production, Nginx serves the single-page application and proxies:
 
@@ -95,10 +107,11 @@ In production, Nginx serves the single-page application and proxies:
 
 The Java application owns:
 
-- BOM, supply, activity-rate, and catalog business rules;
+- BOM, supply, activity-rate, catalog, and order business rules;
 - pricing and margin analysis;
 - offer requests and result consumption through RabbitMQ;
-- publication of customer-facing catalog data to Supabase.
+- publication of customer-facing catalog data to Supabase;
+- manual reads and acknowledgements of the Supabase customer-order inbox.
 
 Its PostgreSQL schema is `savis_api`. Flyway manages the schema and Hibernate
 validates it at startup.
@@ -122,7 +135,7 @@ concurrency `1` because scraping tasks share one persistent Chrome session.
 
 - Docker Engine with Docker Compose;
 - Node.js 24 and `npm`;
-- Google Chrome on macOS for the local CDP session;
+- Google Chrome on Linux or macOS for the local CDP session;
 - optional for standalone development: Java 25, Python 3.14.4+, and `uv`.
 
 The Makefile invokes the Supabase CLI through `npx`.
@@ -149,7 +162,7 @@ make run-local
 
 This command:
 
-1. starts a dedicated Chrome CDP session on macOS;
+1. starts a dedicated Chrome CDP session on Linux;
 2. starts the local Supabase stack;
 3. generates `.env.supabase.local` from the local Supabase credentials;
 4. optionally configures the sibling `../savouretplus` checkout;
@@ -283,7 +296,7 @@ npm run format
 
 ```bash
 cd savis-api
-./mvnw spring-boot:run
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
 Run the test suite:
@@ -308,12 +321,19 @@ uv run pytest
 uv run alembic upgrade head --sql >/dev/null
 ```
 
-Provider scraping requires an accessible Chrome CDP endpoint. Start the macOS
+Provider scraping requires an accessible Chrome CDP endpoint. Start the Linux
 session from the repository root:
 
 ```bash
 make chrome-cdp-start
 ```
+
+On macOS, use `make chrome-cdp-start-macos`. The Linux script detects
+`google-chrome-stable` or `google-chrome` on `PATH`; set `CHROME_APP_PATH` to
+use another executable. Both scripts accept `CHROME_CDP_PORT` (default `9222`)
+and `CHROME_CDP_PROFILE_DIR`. On Linux, Chrome runs in the background and writes
+its output to `chrome.log` inside the profile directory (default
+`~/.savis/maxi-cdp-profile`).
 
 ## Configuration
 
@@ -327,7 +347,7 @@ RABBIT_MQ_USER=
 RABBIT_MQ_PASSWORD=
 ```
 
-### Supabase Publication
+### Supabase Integration
 
 ```env
 SUPABASE_ENABLED=false
@@ -367,7 +387,7 @@ Pull requests run `.github/workflows/ci.yml` on GitHub-hosted runners:
 
 | Job                    | Checks                                                             |
 | ---------------------- | ------------------------------------------------------------------ |
-| API Java               | Maven tests                                                        |
+| API Java               | Maven tests, including QuoteRequest PostgreSQL integration tests                                                        |
 | Executor Python        | Locked install, Ruff, pytest, Alembic chain, container smoke tests |
 | Admin frontend         | Locked install, ESLint, Vitest, production build                   |
 | Deployment definitions | Production Compose validation and Supabase migration lint          |
@@ -384,6 +404,7 @@ The runtime stack contains:
 | ------------------ | --------------------------------- |
 | `postgres`         | Shared PostgreSQL server          |
 | `rabbitmq`         | Event transport and Celery broker |
+| `backend_migrate`  | One-shot Flyway migration          |
 | `backend_api`      | Spring Boot API                   |
 | `executor_migrate` | One-shot Alembic migration        |
 | `executor_api`     | FastAPI and RabbitMQ subscriber   |
@@ -396,6 +417,8 @@ Production readiness checks:
 - API: `/actuator/health/readiness`;
 - Executor: `/health`, including PostgreSQL and RabbitMQ checks;
 - Executor liveness: `/health/live`;
+- Executor worker: local consumer-loop heartbeat, refreshed every 10 seconds and
+  rejected after 90 seconds without progress (no Celery remote-control queues);
 - Admin: `/health`;
 - PostgreSQL: `pg_isready`;
 - RabbitMQ: `rabbitmq-diagnostics ping`.
@@ -434,6 +457,7 @@ The supported target is an Ubuntu host with:
 - Docker Engine and Docker Compose;
 - Google Chrome stable, `socat`, and a graphical session;
 - access to the private GHCR images;
+- Bash, Python 3, `flock` (util-linux), and Node.js 24/npm when Supabase is enabled;
 - a production environment file outside Git.
 
 ### Install Chrome CDP Services
@@ -522,13 +546,20 @@ tar -xzf savis-v1.2.0.tar.gz
 The script:
 
 1. validates the environment and immutable image digests;
-2. verifies Chrome CDP and available disk space;
+2. verifies available disk space and reports non-blocking warnings if Chrome CDP is unavailable;
 3. backs up PostgreSQL when it is already running;
-4. pulls the release images;
-5. applies Supabase migrations when enabled;
-6. runs Alembic migrations;
-7. starts services in dependency order and waits for health checks;
-8. updates the `current` release symlink after success.
+4. reports potentially destructive Supabase SQL as warnings only;
+5. pulls images, starts PostgreSQL/RabbitMQ, and explicitly waits for health;
+6. applies Supabase migrations when enabled, then one-shot Flyway and Alembic;
+7. replaces APIs and waits for readiness, then starts Worker, Beat, and Admin;
+8. validates health before updating `current` and `current-version`.
+
+No per-release migration approval or Supabase backup attestation is required.
+See [migration and recovery details](deploy/MIGRATIONS.md) for warning-only SQL
+detection, technical deployment gates, Supabase's non-reconstructible submission
+inboxes, configurable timeouts, first-install confirmation, and rollback limits.
+Docker PostgreSQL backups do not cover Supabase. Normal production API startup
+never runs Flyway; Hibernate only validates.
 
 Production operation commands for CDP, backups, RabbitMQ, logs, health checks,
 and deployment verification are collected in
@@ -552,7 +583,8 @@ docker compose \
 | ----------------------------- | ---------------------------------------------------------- |
 | `make help`                   | List Make targets                                          |
 | `make run-local`              | Start SAVIS and local Supabase                             |
-| `make chrome-cdp-start`       | Start Chrome CDP on macOS                                  |
+| `make chrome-cdp-start`       | Start Chrome CDP on Linux                                  |
+| `make chrome-cdp-start-macos` | Start Chrome CDP on macOS                                  |
 | `make logs`                   | Follow Compose logs                                        |
 | `make stop`                   | Stop SAVIS and Supabase                                    |
 | `make clean`                  | Remove SAVIS volumes and local Supabase data               |
@@ -570,3 +602,13 @@ docker compose \
 - [SAVIS API](savis-api/README.md)
 - [SAVIS Executor](savis-executor/README.md)
 - [Changelog](CHANGELOG.md)
+
+## Demandes de soumission Sales
+
+La réception manuelle, la préparation de la soumission et les propositions multiples
+appartiennent à `sales.quotation`. Les références Catalog du payload préremplissent
+les lignes valides sans sauvegarde automatique. Les corrections enregistrées
+restent prioritaires et chaque soumission peut couvrir une partie des besoins. Voir le [contrat et les procédures QuoteRequest](docs/integration/quote-request-implementation.md)
+pour les routes, migrations, tests et la reprise. Les routes sont enregistrées
+dès le démarrage ; les protections d'accès et la journalisation des données
+personnelles restent à vérifier avant utilisation avec des données réelles.

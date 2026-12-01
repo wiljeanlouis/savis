@@ -1,5 +1,83 @@
 # Changelog
 
+## [1.15.2](https://github.com/wiljeanlouis/savis/compare/v1.15.1...v1.15.2) (2026-11-09)
+
+
+### Bug Fixes
+
+* enhance deployment script to warn on inactive Chrome services and unreachable CDP ([#185](https://github.com/wiljeanlouis/savis/issues/185)) ([2f6db1d](https://github.com/wiljeanlouis/savis/commit/2f6db1de040da3412166ec1e8931ba6666648524))
+
+## [1.15.1](https://github.com/wiljeanlouis/savis/compare/v1.15.0...v1.15.1) (2026-11-08)
+
+
+### Bug Fixes
+
+* improve UI, code and healthcheck ([#183](https://github.com/wiljeanlouis/savis/issues/183)) ([008dccf](https://github.com/wiljeanlouis/savis/commit/008dccfd21bc482d4d4e41c099bd80f282e865b1))
+
+## [1.15.0](https://github.com/wiljeanlouis/savis/compare/v1.14.0...v1.15.0) (2026-11-04)
+
+
+### Features
+
+* improve ci ([#181](https://github.com/wiljeanlouis/savis/issues/181)) ([3b5834d](https://github.com/wiljeanlouis/savis/commit/3b5834d2818de81fdf78a98ef4c8193aafb39c11))
+
+## [1.14.0](https://github.com/wiljeanlouis/savis/compare/v1.13.2...v1.14.0) (2026-11-03)
+
+
+### Features
+
+* improve sale module by adding quoteRequest importation and Sales journey ([e744052](https://github.com/wiljeanlouis/savis/commit/e744052987d2983907ef729b76a061a9e0bb2e08))
+
+## [1.13.2](https://github.com/wiljeanlouis/savis/compare/v1.13.1...v1.13.2) (2026-11-01)
+
+
+### Bug Fixes
+
+* add Dependabot auto-merge workflow ([6e6d71b](https://github.com/wiljeanlouis/savis/commit/6e6d71b21da4627e5afd39cede3b85a7df1cf87f))
+
+## [1.13.1](https://github.com/wiljeanlouis/savis/compare/v1.13.0...v1.13.1) (2026-10-31)
+
+
+### Bug Fixes
+
+* Add Business Reference documentation for SAVIS API ([#171](https://github.com/wiljeanlouis/savis/issues/171)) ([5785661](https://github.com/wiljeanlouis/savis/commit/57856614721099342babbff4614a5a47af938d7e))
+
+## [1.13.0](https://github.com/wiljeanlouis/savis/compare/v1.12.0...v1.13.0) (2026-10-30)
+
+
+### Features
+
+* add batch resource controller for handling bulk resource requests ([c4c3447](https://github.com/wiljeanlouis/savis/commit/c4c3447440e43de811f96196f65fb9e5a9d89bcc))
+* implement batch resource fetching in ResourceJpaRepository and ResourceService ([c4c3447](https://github.com/wiljeanlouis/savis/commit/c4c3447440e43de811f96196f65fb9e5a9d89bcc))
+
+## [1.12.0](https://github.com/wiljeanlouis/savis/compare/v1.11.0...v1.12.0) (2026-10-24)
+
+
+### Features
+
+* improve product ([#163](https://github.com/wiljeanlouis/savis/issues/163)) ([3aa7082](https://github.com/wiljeanlouis/savis/commit/3aa70823d3778c9e04212fa8d805c10260ed3bd0))
+
+## [1.11.0](https://github.com/wiljeanlouis/savis/compare/v1.10.0...v1.11.0) (2026-10-15)
+
+
+### Features
+
+* enhance product form and list ([#153](https://github.com/wiljeanlouis/savis/issues/153)) ([318291c](https://github.com/wiljeanlouis/savis/commit/318291c4569579afaafa912833813e61d06f3ab6))
+
+## [1.10.0](https://github.com/wiljeanlouis/savis/compare/v1.9.0...v1.10.0) (2026-10-14)
+
+
+### Features
+
+* refactor order by adding quotation and invoice ([#146](https://github.com/wiljeanlouis/savis/issues/146)) ([6dc2a87](https://github.com/wiljeanlouis/savis/commit/6dc2a870c621351b37775fe7ae71a91d2280e03a))
+
+## [1.9.0](https://github.com/wiljeanlouis/savis/compare/v1.8.1...v1.9.0) (2026-10-12)
+
+
+### Features
+
+* implement order module ([#143](https://github.com/wiljeanlouis/savis/issues/143)) ([2b85ae6](https://github.com/wiljeanlouis/savis/commit/2b85ae6f248af394648c915d806c0eed585e2de1))
+
 ## [1.8.1](https://github.com/wiljeanlouis/savis/compare/v1.8.0...v1.8.1) (2026-07-26)
 
 

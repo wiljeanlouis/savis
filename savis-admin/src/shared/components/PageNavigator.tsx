@@ -1,29 +1,30 @@
 import { Button } from "@/shared/ui/button";
+import { PageSelector } from "@/shared/components/PageSelector";
 
 interface PageNavigatorProps {
-  itemName: string;
-  totalItems: number;
   page: number;
   totalPages: number;
   goToPreviousPage: () => void;
   goToNextPage: () => void;
+  pageSize?: number;
+  onPageSizeChange?: (pageSize: number) => void;
+  pageSizeOptions?: number[];
 }
 
 export const PageNavigator = ({
-  itemName,
-  totalItems,
   page,
   totalPages,
   goToPreviousPage,
   goToNextPage,
+  pageSize,
+  onPageSizeChange,
+  pageSizeOptions,
 }: PageNavigatorProps) => {
+  const safeTotalPages = Math.max(totalPages, 1);
+
   return (
-    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-      <p className="text-xs text-muted-foreground">
-        {totalItems} {itemName}
-        {totalItems > 1 ? "s" : ""}
-      </p>
-      <div className="flex items-center justify-end gap-3">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-3">
         <Button
           variant="outline"
           size="sm"
@@ -33,17 +34,25 @@ export const PageNavigator = ({
           Précédent
         </Button>
         <div className="text-sm text-muted-foreground">
-          Page {page} sur {Math.max(totalPages, 1)}
+          Page {page} sur {safeTotalPages}
         </div>
         <Button
           variant="outline"
           size="sm"
           onClick={goToNextPage}
-          disabled={page >= totalPages}
+          disabled={page >= safeTotalPages}
         >
           Suivant
         </Button>
       </div>
+
+      {typeof pageSize === "number" && onPageSizeChange ? (
+        <PageSelector
+          pageSize={pageSize}
+          onPageChange={onPageSizeChange}
+          options={pageSizeOptions}
+        />
+      ) : null}
     </div>
   );
 };

@@ -1,65 +1,113 @@
 import { NoData } from "@/shared/components/NoData";
-import { Spinner } from "@/shared/ui/spinner";
-import { CatalogProductDialog } from "../components/CatalogProductDialog";
-import { CatalogProductCard } from "../components/CatalogProductCard";
+import { ListLoading } from "@/shared/components/ListLoading";
+import { useRef } from "react";
+import { DetailSheet } from "@/shared/components/DetailSheet";
+import { Link } from "react-router";
+import { ApiErrorAlert } from "@/shared/components/ApiErrorAlert";
+import { PageItemCount } from "@/shared/components/PageItemCount";
+import { PageNavigator } from "@/shared/components/PageNavigator";
+import { PageSelector } from "@/shared/components/PageSelector";
+import { Button } from "@/shared/ui/button";
+import { CatalogProductDataTable } from "../components/CatalogProductDataTable";
+import { CatalogProductDetails } from "../components/CatalogProductDetails";
+import { CatalogProductListFilters } from "../components/CatalogProductListFilters";
 import { useCatalogProductManagement } from "../hooks/useCatalogProductManagement";
+import { useCatalogProductList } from "../hooks/useCatalogProductList";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Add01Icon } from "@hugeicons/core-free-icons";
 
 export function CatalogProductsPage() {
-  const {
-    products,
-    boms,
-    analysis,
-    isLoading,
-    isSaving,
-    isPublishing,
-    saveProduct,
-    deleteProduct,
-    publishProduct,
-    unpublishProduct,
-    runAnalysis,
-  } = useCatalogProductManagement();
-
+  const management = useCatalogProductManagement();
+  const list = useCatalogProductList(
+    management.products,
+    !management.isLoading && !management.isError,
+  );
+  const listRef = useRef<HTMLDivElement>(null);
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="min-w-0 space-y-6 dark:[--primary:#e078a4] dark:[--primary-foreground:#24131a]">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Produits</h1>
           <p className="text-sm text-muted-foreground">
-            Prix, configurations et analyse de rentabilité.
+            Consultez vos produits, leurs modes de vente et leurs compositions.
           </p>
         </div>
-        <div className="flex gap-2">
-          <CatalogProductDialog
-            boms={boms}
-            saving={isSaving}
-            onSave={saveProduct}
-          />
-        </div>
-      </div>
-
-      {isLoading ? (
-        <div className="flex min-h-64 items-center justify-center">
-          <Spinner />
-        </div>
-      ) : products.length === 0 ? (
-        <NoData />
+        <Button>
+          <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
+          <Link to="/catalog-products/new">Nouveau produit</Link>
+        </Button>
+      </header>
+      <CatalogProductListFilters
+        params={list.params}
+        update={list.update}
+        reset={list.resetFilters}
+      />
+      {management.isLoading ? (
+        <ListLoading message="Chargement des produits…" />
+      ) : management.isError ? (
+        <ApiErrorAlert
+          title="Impossible de charger les produits."
+          error={management.error}
+        />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {products.map((product) => (
-            <CatalogProductCard
-              key={product.id}
-              product={product}
-              result={product.id ? analysis[product.id] : undefined}
-              boms={boms}
-              saving={isSaving}
-              publishing={isPublishing}
-              onAnalyze={() => runAnalysis(product)}
-              onPublish={() => publishProduct(product)}
-              onUnpublish={() => unpublishProduct(product)}
-              onSave={saveProduct}
-              onDelete={() => deleteProduct(product.id)}
+        <div className="space-y-3">
+          <div ref={listRef} className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <PageItemCount
+                itemName="produit"
+                totalItems={
+                  management.isLoading || management.isError
+                    ? undefined
+                    : list.totalItems
+                }
+              />
+              <div className="flex items-center gap-2">
+                <PageSelector
+                  pageSize={list.pageSize}
+                  onPageChange={(size) => list.update("size", String(size))}
+                />
+              </div>
+            </div>
+            {list.items.length ? (
+              <CatalogProductDataTable
+                products={list.items}
+                selectedId={list.selected?.id}
+                onSelect={list.select}
+                params={list.params}
+                onSort={(value) => list.update("sort", value)}
+              />
+            ) : (
+              <NoData>
+                {management.products.length
+                  ? "Aucun produit ne correspond aux filtres sélectionnés."
+                  : "Aucun produit dans le catalogue."}
+              </NoData>
+            )}
+            <PageNavigator
+              page={list.page}
+              totalPages={list.totalPages}
+              goToPreviousPage={() => list.changePage(list.page - 1)}
+              goToNextPage={() => list.changePage(list.page + 1)}
             />
-          ))}
+          </div>
+          <DetailSheet
+            open={!!list.selected}
+            onClose={list.showList}
+            title="Détail du produit"
+            listRef={listRef}
+          >
+            {list.selected && (
+              <CatalogProductDetails
+                key={list.selected.id}
+                product={list.selected}
+                boms={management.boms}
+                publishing={management.isPublishing}
+                onPublish={() => management.publishProduct(list.selected!)}
+                onUnpublish={() => management.unpublishProduct(list.selected!)}
+                onDelete={() => management.deleteProduct(list.selected!.id)}
+              />
+            )}
+          </DetailSheet>
         </div>
       )}
     </div>
