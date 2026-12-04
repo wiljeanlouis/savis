@@ -7,10 +7,10 @@ automatically. Never modify applied migrations, run `clean`, `reset`, `repair`,
 ## Sequence and migration runners
 
 `deploy-production.sh` validates the release, immutable digests, Compose,
-dependencies, and disk space (5 GiB). Chrome service and CDP endpoint checks
-produce warnings when unavailable, without blocking deployment; scraping still
-requires Chrome CDP. A host `flock` prevents concurrent
-runs of this script. No per-release human migration approval or Supabase backup
+dependencies, and disk space (5 GiB). It checks the system-level Xvfb, Chrome
+and CDP proxy services and probes `http://172.17.0.1:9223/json/version`. Failures
+produce warnings and deployment continues. Scraping requires Chrome CDP. A host
+`flock` prevents concurrent runs of this script. No per-release human migration approval or Supabase backup
 attestation is required. Before migration, it automatically backs up the
 existing Docker PostgreSQL database. It starts PostgreSQL/RabbitMQ and waits for
 both to be healthy, then executes, in order:

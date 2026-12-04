@@ -1,0 +1,14 @@
+[Unit]
+Description=SAVIS Google Chrome CDP session
+Requires=savis-xvfb.service
+After=savis-xvfb.service
+
+[Service]
+User=savis
+Environment=DISPLAY=:99
+ExecStart=/usr/bin/google-chrome --remote-debugging-port=9222 --user-data-dir=/home/savis/.local/share/savis/maxi-cdp-profile
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

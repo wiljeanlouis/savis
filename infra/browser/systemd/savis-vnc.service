@@ -1,0 +1,13 @@
+[Unit]
+Description=SAVIS VNC access to the virtual display
+Requires=savis-xvfb.service
+After=savis-xvfb.service
+
+[Service]
+User=savis
+ExecStart=/usr/bin/x11vnc -display :99 -localhost -rfbport 5901 -rfbauth /home/savis/.vnc/savis-test.pass -forever
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

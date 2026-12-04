@@ -1,6 +1,6 @@
 # SAVIS Production Commands
 
-Useful commands for operating SAVIS on the Ubuntu production server.
+Useful commands for operating SAVIS on the Debian 13 production server.
 
 The examples assume:
 
@@ -27,13 +27,6 @@ Set this helper in your shell before running Compose commands:
 
 ```bash
 COMPOSE='docker compose --project-name savis --env-file /etc/savis/savis.env --env-file /home/savis/.local/share/savis/deploy/current/release.env -f /home/savis/.local/share/savis/deploy/current/docker-compose.prod.yml'
-```
-
-Run user-service commands, especially Chrome CDP commands, as the `savis`
-graphical user:
-
-```bash
-sudo -iu savis
 ```
 
 ## Stack
@@ -97,49 +90,23 @@ docker inspect --format '{{range .State.Health.Log}}{{println .End .ExitCode .Ou
 Inactive Chrome services or an unreachable CDP endpoint produce warnings during
 deployment and do not block it. Scraping requires Chrome CDP to be available.
 
-These are `systemd --user` services. Run them as the `savis` graphical user,
-not through root's user manager.
-
-Check the user services:
+Check the system services and the host-to-worker path from a checkout or
+extracted release:
 
 ```bash
-systemctl --user status savis-chrome-cdp.service
-systemctl --user status savis-chrome-cdp-proxy.service
+systemctl status savis-xvfb.service savis-chrome.service savis-cdp-proxy.service savis-vnc.service
+sudo ./infra/browser/validate.sh
 ```
 
-Check only active/inactive state:
-
-```bash
-systemctl --user is-active savis-chrome-cdp.service
-systemctl --user is-active savis-chrome-cdp-proxy.service
-```
-
-Follow logs:
-
-```bash
-journalctl --user -u savis-chrome-cdp.service -f
-journalctl --user -u savis-chrome-cdp-proxy.service -f
-```
-
-Verify CDP endpoints:
-
-```bash
-curl --fail http://127.0.0.1:9222/json/version
-curl --fail http://127.0.0.1:9223/json/version
-```
-
-Restart CDP services:
-
-```bash
-systemctl --user restart savis-chrome-cdp.service savis-chrome-cdp-proxy.service
-```
+See the [browser runbook](../infra/browser/README.md) for installation,
+maintenance, and VNC access.
 
 ## Backups
 
 Install or update the backup systemd unit and timer:
 
 ```bash
-sudo ./deploy/scripts/install-postgres-backup-systemd.sh
+sudo ./infra/backup/install.sh
 ```
 
 Check the backup timer:
